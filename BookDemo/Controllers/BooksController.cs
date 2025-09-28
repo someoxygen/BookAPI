@@ -1,4 +1,5 @@
 ﻿using BookDemo.Models;
+using BookDemo.Repository;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.JsonPatch;
 using Microsoft.AspNetCore.Mvc;
@@ -9,11 +10,17 @@ namespace BookDemo.Controllers
     [ApiController]
     public class BooksController : ControllerBase
     {
+        private readonly RepositoryContext _context;
+        public BooksController(RepositoryContext context)
+        {
+            _context = context;
+        }
+
         // GET: api/<BooksController>
         [HttpGet]
         public IActionResult GetAllBooks()
         {
-            var books = Data.ApplicationContext.Books;
+            var books = _context.Books.ToList();
             return Ok(books);
         }
 
@@ -21,7 +28,7 @@ namespace BookDemo.Controllers
         [HttpGet("{id}")]
         public IActionResult GetBookById([FromRoute(Name = "id")] int id)
         {
-            var book = Data.ApplicationContext.Books.FirstOrDefault(b => b.Id == id);
+            var book = _context.Books.FirstOrDefault(b => b.Id == id);
             if (book == null)
             {
                 return NotFound();
@@ -31,7 +38,7 @@ namespace BookDemo.Controllers
 
         // POST api/<BooksController>
         [HttpPost]
-        public IActionResult AddBook([FromBody] Models.Book newBook)
+        public IActionResult AddBook([FromBody] Book newBook)
         {
             try
             {
@@ -39,7 +46,8 @@ namespace BookDemo.Controllers
                 {
                     return BadRequest();
                 }
-                Data.ApplicationContext.Books.Add(newBook);
+                _context.Books.Add(newBook);
+                _context.SaveChanges();
                 return StatusCode(201, newBook);
             }
             catch (Exception ex)
@@ -54,7 +62,7 @@ namespace BookDemo.Controllers
         {
             try
             {
-                var existingBook = Data.ApplicationContext.Books.FirstOrDefault(b => b.Id == id);
+                var existingBook = _context.Books.FirstOrDefault(b => b.Id == id);
                 if (existingBook == null)
                 {
                     return NotFound();
@@ -65,22 +73,9 @@ namespace BookDemo.Controllers
                 }
                 existingBook.Title = updatedBook.Title;
                 existingBook.Price = updatedBook.Price;
+                _context.Books.Update(existingBook);
+                _context.SaveChanges();
                 return Ok(existingBook);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // DELETE api/<BooksController>
-        [HttpDelete]
-        public IActionResult DeleteAllBooks()
-        {
-            try
-            {
-                Data.ApplicationContext.Books.Clear();
-                return NoContent();
             }
             catch (Exception ex)
             {
@@ -94,12 +89,13 @@ namespace BookDemo.Controllers
         {
             try
             {
-                var book = Data.ApplicationContext.Books.FirstOrDefault(b => b.Id == id);
+                var book = _context.Books.FirstOrDefault(b => b.Id == id);
                 if (book == null)
                 {
                     return NotFound();
                 }
-                Data.ApplicationContext.Books.Remove(book);
+                _context.Books.Remove(book);
+                _context.SaveChanges();
                 return NoContent();
             }
             catch (Exception ex)
@@ -111,13 +107,14 @@ namespace BookDemo.Controllers
         [HttpPatch("{id}")]
         public IActionResult PatchBooks([FromRoute(Name = "id")] int id, [FromBody] JsonPatchDocument<Book> patchedBook)
         {
-            var book = Data.ApplicationContext.Books.FirstOrDefault(b => b.Id == id);
+            var book = _context.Books.FirstOrDefault(b => b.Id == id);
             if (book == null)
             {
                 return NotFound();
             }
 
             patchedBook.ApplyTo(book);
+            _context.SaveChanges();
             return Ok(book);
         }
     }
